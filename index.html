@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <title>Hosanna Control de Ventas</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    :root {--bg:#f6f3ed;--ink:#111827;--muted:#6b7280;--card:#ffffff;--line:#e5e7eb;--danger:#b91c1c;--ok:#047857;--warn:#b45309;}
+    *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+    header{position:sticky;top:0;z-index:10;background:linear-gradient(135deg,#111827,#3b2f23);color:white;padding:14px 16px 12px;box-shadow:0 2px 12px rgba(0,0,0,.2)}
+    header h1{margin:0;font-size:20px} header p{margin:4px 0 0;font-size:12px;opacity:.85}
+    nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:64px;z-index:9}
+    nav button{border:1px solid var(--line);background:#f9fafb;border-radius:14px;padding:10px 6px;font-weight:700;font-size:12px} nav button.active{background:#111827;color:#fff;border-color:#111827}
+    main{padding:12px;padding-bottom:80px} .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+    .stat,.panel,.item{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px;box-shadow:0 2px 8px rgba(0,0,0,.04)} .stat .label{color:var(--muted);font-size:12px} .stat .value{font-size:23px;font-weight:900;margin-top:2px}
+    .filters{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px;margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .filters input,.filters select,.form input,.form select,.form textarea{width:100%;border:1px solid var(--line);border-radius:14px;padding:11px 12px;font-size:15px;background:#fff} .filters input{grid-column:1/-1}
+    .list{display:flex;flex-direction:column;gap:10px} .item-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start} .title{font-weight:900;font-size:17px} .sub{color:var(--muted);font-size:13px;margin-top:2px}
+    .stock{text-align:center;min-width:72px;border-radius:16px;padding:8px;background:#eef2ff;font-weight:900} .stock.zero{background:#fee2e2;color:var(--danger)} .stock.low{background:#fef3c7;color:var(--warn)}
+    .actions,.footer-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px} button{cursor:pointer;border:none;border-radius:14px;padding:12px 10px;font-weight:800;font-size:14px}
+    .sell{background:#111827;color:white} .adjust{background:#e5e7eb;color:#111827} .danger{background:#fee2e2;color:var(--danger)} .ok{background:#d1fae5;color:var(--ok)} .ghost{background:#fff;border:1px solid var(--line);color:#111827}
+    .form{display:grid;gap:10px} .form label{font-size:12px;color:var(--muted);font-weight:700} .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .sale-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)} .sale-row:last-child{border-bottom:none} .money{font-weight:900} .hidden{display:none!important}
+    .badge{display:inline-block;padding:3px 8px;border-radius:999px;background:#f3f4f6;color:#374151;font-size:12px;font-weight:800;margin-right:4px}
+    table{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden} th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;font-size:13px} th{background:#111827;color:#fff}
+    @media print{header,nav,.filters,button,.no-print{display:none!important} body{background:white} main{padding:0} .panel,.item,.stat{box-shadow:none;border:1px solid #222}}
+  </style>
+</head>
+<body>
+<header><h1>Hosanna · Control de ventas</h1><p>Inventario, venta rápida, cierre de caja y trabajo sin internet.</p></header>
+<nav><button class="tab active" data-view="stock">Stock</button><button class="tab" data-view="venta">Venta</button><button class="tab" data-view="ventas">Ventas</button><button class="tab" data-view="cierre">Cierre</button></nav>
+<main>
+<section id="view-stock"><div class="stats"><div class="stat"><div class="label">Stock actual</div><div class="value" id="stat-stock">0</div></div><div class="stat"><div class="label">Vendidos</div><div class="value" id="stat-sold">0</div></div><div class="stat"><div class="label">Total vendido</div><div class="value" id="stat-total">S/ 0</div></div><div class="stat"><div class="label">Productos en cero</div><div class="value" id="stat-zero">0</div></div></div><div class="filters"><input id="search" placeholder="Buscar diseño, talla o color"><select id="filter-size"><option value="">Todas las tallas</option><option>S</option><option>M</option><option>L</option><option>XL</option></select><select id="filter-stock"><option value="">Todo el stock</option><option value="available">Solo disponibles</option><option value="low">Stock bajo</option><option value="zero">Agotados</option></select></div><div class="list" id="product-list"></div></section>
+<section id="view-venta" class="hidden"><div class="panel"><h2 style="margin:0 0 10px;">Registrar venta</h2><div class="form"><label>Producto</label><select id="sale-product"></select><div class="row2"><div><label>Cantidad</label><input id="sale-qty" type="number" min="1" value="1"></div><div><label>Precio unitario</label><input id="sale-price" type="number" min="0" step="0.01"></div></div><label>Medio de pago</label><select id="sale-payment"><option>Efectivo</option><option>Yape</option><option>Plin</option><option>Transferencia</option><option>Mixto</option></select><label>Vendedor / responsable</label><input id="sale-seller" placeholder="Ej. Daniel, Betsy, apoyo 1"><label>Observación</label><textarea id="sale-note" rows="2" placeholder="Ej. promoción, separación, cambio"></textarea><button class="sell" onclick="submitSale()">Guardar venta</button></div></div></section>
+<section id="view-ventas" class="hidden"><div class="panel"><div class="footer-actions no-print"><button class="ghost" onclick="exportSalesCSV()">Exportar ventas CSV</button><button class="danger" onclick="resetSales()">Borrar ventas</button></div></div><div class="panel"><h2 style="margin:0 0 8px;">Ventas registradas</h2><div id="sales-list"></div></div></section>
+<section id="view-cierre" class="hidden"><div class="panel"><h2 style="margin:0 0 8px;">Cierre de caja</h2><div id="close-summary"></div></div><div class="panel"><h3 style="margin-top:0;">Resumen por medio de pago</h3><div id="payment-summary"></div></div><div class="panel"><h3 style="margin-top:0;">Resumen por diseño</h3><div id="design-summary"></div></div><div class="panel no-print"><div class="footer-actions"><button class="ghost" onclick="window.print()">Imprimir cierre</button><button class="ok" onclick="exportInventoryCSV()">Exportar stock CSV</button></div></div></section>
+</main>
+<script>
+const INITIAL_PRODUCTS = [
+  {
+    "design": "Adonai",
+    "type": "Polo UNISEX",
+    "size": "L",
+    "color": "Beige",
+    "stock": 1,
+    "price": 35,
+    "id": "P001-ADONAI-L-BEIGE"
+  },
+  {
+    "design": "Adonai",
+    "type": "Polo UNISEX",
+    "size": "S",
+    "color": "Beige",
+    "stock": 1,
+    "price": 35,
+    "id": "P002-ADONAI-S-BEIGE"
+  },
+  {
+    "design": "Alfa y Omega",
+    "type": "Polo UNISEX",
+    "size": "M",
+    "color": "Azul",
+    "stock": 1,
+    "price": 35,
+    "id": "P003-ALFAYOMEGA-M-AZUL"
+  },
+  {
+    "design": "Alfa y Omega",
+    "type": "Polo UNISEX",
+    "size": "L",
+    "color": "Mocca",
+    "stock": 1,
+    "price": 35,
+    "id": "P004-ALFAYOMEGA-L-MOCCA"
+  },
+  {
+    "design": "Corazón Blanco",
+    "type": "Polo UNISEX",
+    "size": "XL",
+    "color": "Verde Oscuro",
+    "stock": 1,
+    "price": 38,
+    "id": "P005-CORAZONBLANCO-XL-VERDEOSCURO"
+  },
+  {
+    "design": "Corazón Blanco",
+    "type": "Polo UNISEX",
+    "size": "M",
+    "color": "Negro",
+    "stock": 1,
+    "price": 35,
+    "id": "P006-CORAZONBLANCO-M-NEGRO"
+  },
+  {
+    "design": "Corazón Blanco",
+    "type": "Polo UNISEX",
+    "size": "S",
+    "color": "Verde Oscuro",
+    "stock": 1,
+    "price": 35,
+    "id": "P007-CORAZONBLANCO-S-VERDEOSCURO"
+  },
+  {
+    "design": "Dios es Bueno",
+    "type": "Polo UNISEX",
+    "size": "XL",
+    "color": "Blanco",
+    "stock": 1,
+    "price": 38,
+    "id": "P008-DIOSESBUENO-XL-BLANCO"
+  },
+  {
+    "design": "Dios es Bueno",
+    "type": "Polo UNISEX",
+    "size": "L",
+    "color": "Blanco",
+    "stock": 1,
+    "price": 35,
+    "id": "P009-DIOSESBUENO-L-BLANCO"
+  },
+  {
+    "design": "Dios es Bueno",
+    "type": "Polo UNISEX",
+    "size": "S",
+    "color": "Negro",
+    "stock": 1,
+    "price": 35,
+    "id": "P010-DIOSESBUENO-S-NEGRO"
+  },
+  {
+    "design": "Dios es Bueno",
+    "type": "Polo UNISEX",
+    "size": "M",
+    "color": "Negro",
+    "stock": 3,
+    "price": 35,
+    "id": "P011-DIOSESBUENO-M-NEGRO"
+  },
+  {
+    "design": "Jesús es el Camino",
+    "type": "Polo UNISEX",
+    "size": "L",
+    "color": "Blanco",
+    "stock": 1,
+    "price": 35,
+    "id": "P012-JESUSESELCAMINO-L-BLANCO"
+  },
+  {
+    "design": "Jesús es el Camino",
+    "type": "Polo UNISEX",
+    "size": "M",
+    "color": "Beige",
+    "stock": 1,
+    "price": 35,
+    "id": "P013-JESUSESELCAMINO-M-BEIGE"
+  },
+  {
+    "design": "Jesús es el Camino",
+    "type": "Polo UNISEX",
+    "size": "XL",
+    "color": "Blanco",
+    "stock": 1,
+    "price": 38,
+    "id": "P014-JESUSESELCAMINO-XL-BLANCO"
+  },
+  {
+    "design": "Jesús es el Camino",
+    "type": "Polo UNISEX",
+    "size": "M",
+    "color": "Blanco",
+    "stock": 2,
+    "price": 35,
+    "id": "P015-JESUSESELCAMINO-M-BLANCO"
+  },
+  {
+    "design": "No Temas",
+    "type": "Polo UNISEX",
+    "size": "S",
+    "color": "Negro",
+    "stock": 1,
+    "price": 35,
+    "id": "P016-NOTEMAS-S-NEGRO"
+  },
+  {
+    "design": "No Temas",
+    "type": "Polo UNISEX",
+    "size": "L",
+    "color": "Negro",
+    "stock": 1,
+    "price": 35,
+    "id": "P017-NOTEMAS-L-NEGRO"
+  },
+  {
+    "design": "Peces",
+    "type": "Polo UNISEX",
+    "size": "S",
+    "color": "Plomo Plata",
+    "stock": 1,
+    "price": 35,
+    "id": "P018-PECES-S-PLOMOPLATA"
+  },
+  {
+    "design": "Peces",
+    "type": "Polo UNISEX",
+    "size": "S",
+    "color": "Negro",
+    "stock": 1,
+    "price": 35,
+    "id": "P019-PECES-S-NEGRO"
+  },
+  {
+    "design": "Peces",
+    "type": "Polo UNISEX",
+    "size": "XL",
+    "color": "Negro",
+    "stock": 1,
+    "price": 38,
+    "id": "P020-PECES-XL-NEGRO"
+  },
+  {
+    "design": "Peces",
+    "type": "Polo UNISEX",
+    "size": "M",
+    "color": "Negro",
+    "stock": 1,
+    "price": 35,
+    "id": "P021-PECES-M-NEGRO"
+  },
+  {
+    "design": "Todo lo Puedo",
+    "type": "Polo UNISEX",
+    "size": "L",
+    "color": "Negro",
+    "stock": 1,
+    "price": 35,
+    "id": "P022-TODOLOPUEDO-L-NEGRO"
+  },
+  {
+    "design": "Todo lo Puedo",
+    "type": "Polo UNISEX",
+    "size": "M",
+    "color": "Blanco",
+    "stock": 2,
+    "price": 35,
+    "id": "P023-TODOLOPUEDO-M-BLANCO"
+  },
+  {
+    "design": "Todo lo Puedo",
+    "type": "Polo UNISEX",
+    "size": "L",
+    "color": "Blanco",
+    "stock": 3,
+    "price": 35,
+    "id": "P024-TODOLOPUEDO-L-BLANCO"
+  },
+  {
+    "design": "Todo lo Puedo",
+    "type": "Polo UNISEX",
+    "size": "M",
+    "color": "Negro",
+    "stock": 3,
+    "price": 35,
+    "id": "P025-TODOLOPUEDO-M-NEGRO"
+  },
+  {
+    "design": "Todo lo Puedo",
+    "type": "Polo UNISEX",
+    "size": "S",
+    "color": "Blanco",
+    "stock": 1,
+    "price": 35,
+    "id": "P026-TODOLOPUEDO-S-BLANCO"
+  },
+  {
+    "design": "Velad y Orad",
+    "type": "Polo UNISEX",
+    "size": "XL",
+    "color": "Beige",
+    "stock": 1,
+    "price": 38,
+    "id": "P027-VELADYORAD-XL-BEIGE"
+  },
+  {
+    "design": "Yeshua",
+    "type": "Polo UNISEX",
+    "size": "L",
+    "color": "Plomo Plata",
+    "stock": 2,
+    "price": 35,
+    "id": "P028-YESHUA-L-PLOMOPLATA"
+  },
+  {
+    "design": "Yeshua",
+    "type": "Polo UNISEX",
+    "size": "M",
+    "color": "Beige",
+    "stock": 2,
+    "price": 35,
+    "id": "P029-YESHUA-M-BEIGE"
+  },
+  {
+    "design": "Yeshua",
+    "type": "Polo UNISEX",
+    "size": "M",
+    "color": "Plomo Plata",
+    "stock": 1,
+    "price": 35,
+    "id": "P030-YESHUA-M-PLOMOPLATA"
+  }
+];
+const KEY_PRODUCTS = "hosanna_products_v1"; const KEY_SALES = "hosanna_sales_v1";
+let products = loadProducts(); let sales = loadSales();
+function money(n){return "S/ " + Number(n||0).toFixed(2).replace(".00","");}
+function loadProducts(){const saved=localStorage.getItem(KEY_PRODUCTS); return saved?JSON.parse(saved):JSON.parse(JSON.stringify(INITIAL_PRODUCTS));}
+function loadSales(){return JSON.parse(localStorage.getItem(KEY_SALES)||"[]");}
+function saveAll(){localStorage.setItem(KEY_PRODUCTS,JSON.stringify(products)); localStorage.setItem(KEY_SALES,JSON.stringify(sales));}
+function soldQty(productId){return sales.filter(s=>s.productId===productId && s.status!=="ANULADA").reduce((a,s)=>a+Number(s.qty),0);}
+function currentStock(p){return Number(p.stock)-soldQty(p.id);}
+function getProduct(id){return products.find(p=>p.id===id);}
+function renderStats(){document.getElementById("stat-stock").textContent=products.reduce((a,p)=>a+currentStock(p),0); document.getElementById("stat-sold").textContent=sales.filter(s=>s.status!=="ANULADA").reduce((a,s)=>a+Number(s.qty),0); document.getElementById("stat-total").textContent=money(sales.filter(s=>s.status!=="ANULADA").reduce((a,s)=>a+Number(s.qty)*Number(s.price),0)); document.getElementById("stat-zero").textContent=products.filter(p=>currentStock(p)<=0).length;}
+function renderProducts(){const q=document.getElementById("search").value.toLowerCase().trim(); const size=document.getElementById("filter-size").value; const sf=document.getElementById("filter-stock").value; const list=document.getElementById("product-list"); list.innerHTML=""; let filtered=products.filter(p=>{const st=currentStock(p); const text=`${p.design} ${p.type} ${p.size} ${p.color}`.toLowerCase(); if(q&&!text.includes(q))return false; if(size&&p.size!==size)return false; if(sf==="available"&&st<=0)return false; if(sf==="low"&&!(st>0&&st<=1))return false; if(sf==="zero"&&st>0)return false; return true;}); filtered.forEach(p=>{const st=currentStock(p); const div=document.createElement("div"); div.className="item"; div.innerHTML=`<div class="item-head"><div><div class="title">${p.design}</div><div class="sub"><span class="badge">${p.size}</span><span class="badge">${p.color}</span><span class="badge">${p.type}</span></div><div class="sub">Precio referencial: <b>${money(p.price)}</b></div></div><div class="stock ${st<=0?'zero':st<=1?'low':''}"><div style="font-size:11px;">Stock</div><div style="font-size:22px;">${st}</div></div></div><div class="actions"><button class="sell" onclick="quickSell('${p.id}')">Vender 1</button><button class="adjust" onclick="prefillSale('${p.id}')">Detalle</button></div>`; list.appendChild(div);}); if(!filtered.length) list.innerHTML=`<div class="panel">No hay productos con ese filtro.</div>`; renderSaleOptions(); renderStats();}
+function renderSaleOptions(selectedId){const sel=document.getElementById("sale-product"); const prev=selectedId||sel.value; sel.innerHTML=""; products.forEach(p=>{const st=currentStock(p); const opt=document.createElement("option"); opt.value=p.id; opt.disabled=st<=0; opt.textContent=`${p.design} · ${p.size} · ${p.color} · stock ${st}`; sel.appendChild(opt);}); if(prev&&[...sel.options].some(o=>o.value===prev&&!o.disabled)) sel.value=prev; updateSalePrice();}
+function updateSalePrice(){const p=getProduct(document.getElementById("sale-product").value); if(p)document.getElementById("sale-price").value=p.price;}
+document.getElementById("sale-product").addEventListener("change",updateSalePrice); document.getElementById("search").addEventListener("input",renderProducts); document.getElementById("filter-size").addEventListener("change",renderProducts); document.getElementById("filter-stock").addEventListener("change",renderProducts);
+function setView(view){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.view===view)); ["stock","venta","ventas","cierre"].forEach(v=>document.getElementById("view-"+v).classList.toggle("hidden",v!==view)); renderAll();}
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
+function prefillSale(id){setView("venta"); renderSaleOptions(id); document.getElementById("sale-product").value=id; updateSalePrice();}
+function quickSell(id){const p=getProduct(id); if(!p)return; if(currentStock(p)<=0)return alert("Producto sin stock."); sales.unshift({id:"V"+Date.now(),date:new Date().toISOString(),productId:id,design:p.design,type:p.type,size:p.size,color:p.color,qty:1,price:p.price,payment:"Efectivo",seller:"",note:"Venta rápida",status:"OK"}); saveAll(); renderAll();}
+function submitSale(){const id=document.getElementById("sale-product").value; const p=getProduct(id); const qty=Number(document.getElementById("sale-qty").value||1); const price=Number(document.getElementById("sale-price").value||0); if(!p)return alert("Selecciona un producto."); if(qty<1)return alert("La cantidad debe ser mayor a cero."); if(qty>currentStock(p))return alert("No hay stock suficiente."); if(price<=0)return alert("Coloca un precio válido."); sales.unshift({id:"V"+Date.now(),date:new Date().toISOString(),productId:id,design:p.design,type:p.type,size:p.size,color:p.color,qty,price,payment:document.getElementById("sale-payment").value,seller:document.getElementById("sale-seller").value.trim(),note:document.getElementById("sale-note").value.trim(),status:"OK"}); saveAll(); document.getElementById("sale-note").value=""; document.getElementById("sale-qty").value=1; setView("stock");}
+function annulSale(id){if(!confirm("¿Anular esta venta?"))return; const s=sales.find(x=>x.id===id); if(s)s.status="ANULADA"; saveAll(); renderAll();}
+function renderSales(){const list=document.getElementById("sales-list"); if(!sales.length){list.innerHTML="<p>No hay ventas registradas todavía.</p>"; return;} list.innerHTML=sales.map(s=>{const d=new Date(s.date); const total=Number(s.qty)*Number(s.price); return `<div class="sale-row"><div><div><b>${s.design}</b> · ${s.size} · ${s.color}</div><div class="sub">${d.toLocaleString()} · ${s.payment} · Cant. ${s.qty} · ${s.status}</div>${s.note?`<div class="sub">Obs.: ${s.note}</div>`:""}</div><div style="text-align:right;"><div class="money">${money(total)}</div>${s.status!=="ANULADA"?`<button class="danger" style="padding:7px 9px;margin-top:5px;" onclick="annulSale('${s.id}')">Anular</button>`:""}</div></div>`;}).join("");}
+function tableFromRows(headers,rows){return `<table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;}
+function renderClose(){const valid=sales.filter(s=>s.status!=="ANULADA"); const sold=valid.reduce((a,s)=>a+Number(s.qty),0); const total=valid.reduce((a,s)=>a+Number(s.qty)*Number(s.price),0); const stockInitial=products.reduce((a,p)=>a+Number(p.stock),0); const stockCurrent=products.reduce((a,p)=>a+currentStock(p),0); document.getElementById("close-summary").innerHTML=tableFromRows(["Concepto","Resultado"],[["Stock inicial",stockInitial],["Polos vendidos",sold],["Stock final",stockCurrent],["Total vendido",money(total)],["Ventas anuladas",sales.filter(s=>s.status==="ANULADA").length]]); const pay={}; valid.forEach(s=>pay[s.payment]=(pay[s.payment]||0)+Number(s.qty)*Number(s.price)); document.getElementById("payment-summary").innerHTML=tableFromRows(["Medio de pago","Total"],Object.entries(pay).map(([k,v])=>[k,money(v)])); const des={}; valid.forEach(s=>{des[s.design]=des[s.design]||{qty:0,total:0}; des[s.design].qty+=Number(s.qty); des[s.design].total+=Number(s.qty)*Number(s.price);}); document.getElementById("design-summary").innerHTML=tableFromRows(["Diseño","Vendidos","Total"],Object.entries(des).map(([k,v])=>[k,v.qty,money(v.total)]));}
+function renderAll(){renderProducts(); renderSales(); renderClose(); renderSaleOptions(); renderStats();}
+function csvEscape(v){const s=String(v??""); return '"'+s.replace(/"/g,'""')+'"';}
+function download(filename,content){const blob=new Blob([content],{type:"text/csv;charset=utf-8;"}); const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download=filename; a.click(); URL.revokeObjectURL(url);}
+function exportSalesCSV(){const headers=["Fecha","Diseño","Tipo","Talla","Color","Cantidad","PrecioUnitario","Total","MedioPago","Vendedor","Observacion","Estado"]; const rows=sales.map(s=>[new Date(s.date).toLocaleString(),s.design,s.type,s.size,s.color,s.qty,s.price,Number(s.qty)*Number(s.price),s.payment,s.seller,s.note,s.status]); download("ventas_hosanna.csv",[headers,...rows].map(r=>r.map(csvEscape).join(",")).join("\n"));}
+function exportInventoryCSV(){const headers=["Diseño","Tipo","Talla","Color","StockInicial","StockActual","Precio"]; const rows=products.map(p=>[p.design,p.type,p.size,p.color,p.stock,currentStock(p),p.price]); download("stock_hosanna.csv",[headers,...rows].map(r=>r.map(csvEscape).join(",")).join("\n"));}
+function resetSales(){if(!confirm("Esto borrará todas las ventas registradas en este celular. ¿Continuar?"))return; sales=[]; saveAll(); renderAll();}
+if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js"));
+renderAll();
+</script>
+</body>
+</html>
